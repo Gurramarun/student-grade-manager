@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A simple, private student grade manager that saves records in your browser.">
+  <title>Gradebook — Student Grade Manager</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="sample-students.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Gradebook home">
+        <span class="brand-mark" aria-hidden="true">G</span>
+        <span>Gradebook<span class="brand-period">.</span></span>
+      </a>
+      <div class="topbar-actions">
+        <span class="privacy-note"><span class="privacy-dot" aria-hidden="true"></span>Saved on this device</span>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark theme">
+          <span class="theme-icon" aria-hidden="true">☾</span>
+          <span class="theme-label">Dark mode</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="page-heading" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">OVERVIEW</p>
+          <h1 id="page-title">Student grade manager</h1>
+          <p class="page-subtitle">A clear view of your class, all in one place.</p>
+        </div>
+        <a class="button button-primary heading-action" href="#student-form">
+          <span aria-hidden="true">＋</span> Add a student
+        </a>
+      </section>
+
+      <section class="summary-grid" aria-label="Class summary">
+        <article class="summary-card">
+          <div class="summary-top"><span class="summary-label">Total students</span><span class="summary-icon icon-blue" aria-hidden="true">♙</span></div>
+          <p class="summary-value" id="total-students">0</p>
+          <p class="summary-caption">Students on your roster</p>
+        </article>
+        <article class="summary-card">
+          <div class="summary-top"><span class="summary-label">Passed</span><span class="summary-icon icon-green" aria-hidden="true">✓</span></div>
+          <p class="summary-value" id="passed-students">0</p>
+          <p class="summary-caption">Met every subject threshold</p>
+        </article>
+        <article class="summary-card">
+          <div class="summary-top"><span class="summary-label">Failed</span><span class="summary-icon icon-red" aria-hidden="true">!</span></div>
+          <p class="summary-value" id="failed-students">0</p>
+          <p class="summary-caption">Need extra support</p>
+        </article>
+        <article class="summary-card">
+          <div class="summary-top"><span class="summary-label">Class average</span><span class="summary-icon icon-violet" aria-hidden="true">↗</span></div>
+          <p class="summary-value" id="class-average">—<span class="value-unit">%</span></p>
+          <p class="summary-caption">Average across all students</p>
+        </article>
+        <article class="summary-card summary-card-highlight">
+          <div class="summary-top"><span class="summary-label">Highest average</span><span class="summary-icon icon-amber" aria-hidden="true">★</span></div>
+          <p class="summary-value" id="highest-average">—<span class="value-unit">%</span></p>
+          <p class="summary-caption" id="highest-student">Top performer</p>
+        </article>
+      </section>
+
+      <section class="workspace-grid">
+        <section class="panel form-panel" aria-labelledby="form-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">ROSTER</p>
+              <h2 id="form-title">Add a student</h2>
+            </div>
+            <span class="panel-step" aria-hidden="true">01</span>
+          </div>
+          <p class="panel-description">Enter student details and subject marks to calculate their grade.</p>
+
+          <form id="student-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="student-id">Student ID <span class="required-mark" aria-hidden="true">*</span></label>
+                <input id="student-id" name="studentId" type="text" autocomplete="off" maxlength="40" required aria-describedby="student-id-error">
+                <small class="field-error" id="student-id-error"></small>
+              </div>
+              <div class="field">
+                <label for="full-name">Full name <span class="required-mark" aria-hidden="true">*</span></label>
+                <input id="full-name" name="name" type="text" autocomplete="name" maxlength="100" required aria-describedby="full-name-error">
+                <small class="field-error" id="full-name-error"></small>
+              </div>
+              <div class="field field-wide">
+                <label for="email">Email address <span class="required-mark" aria-hidden="true">*</span></label>
+                <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="email-error">
+                <small class="field-error" id="email-error"></small>
+              </div>
+            </div>
+
+            <div class="marks-heading">
+              <h3>Subject marks</h3>
+              <span>Out of 100</span>
+            </div>
+            <div class="form-grid marks-grid">
+              <div class="field">
+                <label for="mathematics">Mathematics <span class="required-mark" aria-hidden="true">*</span></label>
+                <div class="mark-input-wrap"><input id="mathematics" name="mathematics" type="number" min="0" max="100" step="any" inputmode="decimal" required aria-describedby="mathematics-error"><span>/ 100</span></div>
+                <small class="field-error" id="mathematics-error"></small>
+              </div>
+              <div class="field">
+                <label for="science">Science <span class="required-mark" aria-hidden="true">*</span></label>
+                <div class="mark-input-wrap"><input id="science" name="science" type="number" min="0" max="100" step="any" inputmode="decimal" required aria-describedby="science-error"><span>/ 100</span></div>
+                <small class="field-error" id="science-error"></small>
+              </div>
+              <div class="field">
+                <label for="english">English <span class="required-mark" aria-hidden="true">*</span></label>
+                <div class="mark-input-wrap"><input id="english" name="english" type="number" min="0" max="100" step="any" inputmode="decimal" required aria-describedby="english-error"><span>/ 100</span></div>
+                <small class="field-error" id="english-error"></small>
+              </div>
+            </div>
+            <p class="form-hint">Students need at least 40 in every subject to pass.</p>
+            <div class="form-actions">
+              <button class="button button-primary submit-button" id="submit-button" type="submit">Add student <span aria-hidden="true">→</span></button>
+              <button class="button button-quiet" id="cancel-edit" type="button" hidden>Cancel edit</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel roster-panel" aria-labelledby="roster-title">
+          <div class="roster-heading">
+            <div class="panel-heading roster-title-row">
+              <div>
+                <p class="eyebrow">CLASS LIST</p>
+                <h2 id="roster-title">Students <span class="roster-count" id="roster-count">0</span></h2>
+              </div>
+              <div class="roster-actions">
+                <a class="button button-quiet download-button" href="sample-students.csv" download>Download CSV</a>
+                <button class="button button-danger-quiet" id="clear-all" type="button" disabled>Clear all</button>
+              </div>
+            </div>
+            <div class="toolbar">
+              <div class="search-wrap">
+                <label class="sr-only" for="search">Search by student ID or name</label>
+                <span aria-hidden="true">⌕</span>
+                <input id="search" type="search" placeholder="Search students…" autocomplete="off">
+              </div>
+              <label class="sr-only" for="grade-filter">Filter by grade</label>
+              <select id="grade-filter" aria-label="Filter by grade">
+                <option value="">All grades</option>
+                <option value="A+">A+</option>
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+                <option value="D">D</option>
+                <option value="F">F</option>
+              </select>
+              <label class="sr-only" for="status-filter">Filter by status</label>
+              <select id="status-filter" aria-label="Filter by status">
+                <option value="">All statuses</option>
+                <option value="Pass">Passed</option>
+                <option value="Fail">Failed</option>
+              </select>
+              <label class="sr-only" for="sort-by">Sort students</label>
+              <select id="sort-by" aria-label="Sort students">
+                <option value="name">Name (A–Z)</option>
+                <option value="average">Average (high–low)</option>
+                <option value="grade">Grade (high–low)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+          <div class="table-wrap">
+            <table>
+              <caption class="sr-only">Student roster, marks, grades, and available actions</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Student</th>
+                  <th scope="col">Math</th>
+                  <th scope="col">Science</th>
+                  <th scope="col">English</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Average</th>
+                  <th scope="col">Grade</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="student-rows"></tbody>
+            </table>
+            <div class="empty-state" id="empty-state">
+              <span class="empty-icon" aria-hidden="true">▤</span>
+              <h3 id="empty-title">Your class list starts here</h3>
+              <p id="empty-description">Add a student to see grades and class progress.</p>
+            </div>
+          </div>
+          <footer class="table-footer"><span id="results-count">Showing 0 students</span><span class="local-note"><span aria-hidden="true">●</span> Changes save automatically</span></footer>
+        </section>
+      </section>
+    </main>
+    <footer class="app-footer">Made for focused learning <span aria-hidden="true">·</span> Your records stay in this browser</footer>
+  </div>
+</body>
+</html>
