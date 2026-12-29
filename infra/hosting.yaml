@@ -4,7 +4,7 @@ Description: Private S3 bucket + CloudFront for Student Grade Manager, deployed 
 Parameters:
   GitHubRepo:
     Type: String
-    Default: Gurramarun/student-grade-manager
+    Default: Gurramarun@136823424/student-grade-manager@1516485160
   GitHubBranch:
     Type: String
     Default: main
