@@ -1,48 +1,105 @@
 # Student Grade Manager
 
-A lightweight student gradebook built with HTML, CSS, and vanilla JavaScript. No build step or external JavaScript libraries are required. Student records and the theme preference are stored in this browser's `localStorage`; records are not sent to a server.
+A full-stack student gradebook that keeps the existing HTML/CSS/JavaScript interface and adds account-based access, a Node.js API, and PostgreSQL persistence. Each teacher account has its own roster. New accounts start with the fictional sample class; existing records saved by the earlier browser-only version are imported when creating an account.
 
-## Open the app
+## Technology stack
 
-1. Open `index.html` directly in a modern browser, or open this folder in VS Code and use a local static-file server if you prefer.
-2. On first run, the app loads the included 70 fictional sample students so the grade table and dashboard are populated immediately. Download the matching [sample-students.csv](./sample-students.csv) from the roster.
-3. Add a student using a unique student ID, name, valid email address, and marks from 0 to 100.
-4. Use the roster search, grade/status filters, sorting, and Edit/Delete actions to manage records.
-5. Refresh the browser to confirm records are retained. Use the theme control in the header to switch themes; its preference is retained too.
+- **Frontend:** HTML, CSS, vanilla JavaScript
+- **API:** Node.js 22+, Express 5
+- **Database:** PostgreSQL 16+, with versioned SQL migrations
+- **Authentication:** bcrypt password hashing and server-side sessions stored in PostgreSQL
+- **Containers:** Docker, Docker Compose, and Nginx reverse proxy
+- **Automation:** GitHub Actions CI with PostgreSQL-backed API tests
 
-The sample roster is only seeded when there are no saved records. Existing records are preserved; the three earlier `DEMO-001` through `DEMO-003` example records are replaced with the larger sample roster. Clearing all records saves an empty roster and does not reload the sample data.
+The browser stores only the display theme. Student records are read and written through the authenticated API. Every student query is scoped to the signed-in account.
 
-## Deploy with Azure DevOps
+## Run locally with Docker
 
-The repository includes an Azure Pipelines definition in [azure-pipelines.yml](./azure-pipelines.yml). It deploys the static files directly to Azure Static Web Apps whenever changes are pushed to `main`; there is no build step.
+Install Docker Desktop and start it, then run these commands from the repository folder in PowerShell:
 
-1. Create an Azure Static Web App in the Azure portal. This project has no API or build output, so use `/` for the app location and leave the API and output locations empty if prompted.
-2. Copy the Static Web App deployment token from its deployment-management page.
-3. In Azure DevOps, create a pipeline for the repository and select the existing `azure-pipelines.yml` file.
-4. Add a secret pipeline variable named `AZURE_STATIC_WEB_APPS_API_TOKEN` with the deployment token's value.
-5. Run the pipeline, or push a change to `main` to trigger it automatically.
+```powershell
+docker compose up --build
+```
 
-The pipeline currently targets the `main` branch. Update the branch under `trigger` in `azure-pipelines.yml` if your default branch has a different name.
+Open `http://localhost:8080`, create an account, and use the gradebook. The local Compose stack starts PostgreSQL, runs database migrations, starts the API, and places Nginx in front of the app. New accounts receive the fictional sample roster; records from the earlier browser-only app are imported during account creation when available.
 
-Student records and theme preferences remain in each browser's `localStorage`; deploying the app does not synchronize records between users or devices.
+Stop the stack with `Ctrl+C`, or run:
 
-## Grade and pass rules
+```powershell
+docker compose down
+```
 
-The grade is based on the average of Mathematics, Science, and English:
+To delete the local database and its saved records as well:
 
-| Average | Grade |
-| --- | --- |
-| 90–100 | A+ |
-| 80–89.99 | A |
-| 70–79.99 | B |
-| 60–69.99 | C |
-| 50–59.99 | D |
-| Below 50 | F |
+```powershell
+docker compose down --volumes
+```
 
-A student passes only when **each** subject mark is at least 40, regardless of the letter grade.
+The Compose database password and session secret are for local development only. Do not reuse them in AWS.
 
-## Data and validation
+## Run the API without containers
 
-Student records use the `student-grade-manager.students.v1` localStorage key. The theme preference uses `student-grade-manager.theme.v1`. Malformed saved student data is reported and excluded rather than being silently treated as valid records. Clearing records or deleting a student requires confirmation.
+Node.js 22 or later and a reachable PostgreSQL database are required.
 
-Required fields, duplicate IDs (case-insensitive), email format, and subject mark ranges are validated before saving. Dashboard averages and grades are calculated from the saved marks.
+```powershell
+npm ci
+Copy-Item .env.example .env
+```
+
+Edit `.env` with a local PostgreSQL connection string and a session secret of at least 32 characters. Then run:
+
+```powershell
+npm run db:migrate
+npm start
+```
+
+The API listens on port `3000` by default. `GET /api/healthz` checks that the process is running; `GET /api/readyz` also checks the database connection.
+
+## Tests and checks
+
+```powershell
+npm run check
+npm test
+```
+
+The unit tests run without PostgreSQL. To run the database-backed API test, start the Compose stack and set the test connection string in the same PowerShell window:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgres://gradebook:local-development-only@localhost:5432/gradebook"
+npm test
+Remove-Item Env:TEST_DATABASE_URL
+```
+
+GitHub Actions runs the syntax checks, migrations, and database-backed API tests against a temporary PostgreSQL service on pushes and pull requests.
+
+## API overview
+
+All student operations require a signed-in session:
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/auth/register` | Create an account and initialize its roster |
+| `POST` | `/api/auth/login` | Sign in |
+| `POST` | `/api/auth/logout` | Sign out |
+| `GET` | `/api/auth/me` | Get the current account |
+| `GET` | `/api/students` | List the signed-in account’s students |
+| `POST` | `/api/students` | Add a student |
+| `PUT` | `/api/students/:id` | Update a student |
+| `DELETE` | `/api/students/:id` | Delete a student |
+| `DELETE` | `/api/students` | Clear the signed-in account’s roster |
+
+## Security notes
+
+- Passwords are hashed; they are never stored as plain text.
+- Session cookies are HTTP-only and same-site. Production mode also marks them secure, so production must use HTTPS.
+- Student records are scoped to their owner in database queries, and the database enforces per-account student ID uniqueness.
+- Do not commit `.env` files, AWS credentials, real student data, or production secrets.
+- Sample roster entries are fictional. Use synthetic data for demonstrations unless the organization has approved the handling of real student data.
+
+## AWS deployment status
+
+The application code, Docker setup, and CI are the code-first stage. AWS EC2/RDS deployment, HTTPS termination, production IAM roles, CloudWatch alarms, and cost alerts are **not configured by this change**.
+
+The repository still contains the previous static S3/CloudFront deployment workflow in [deploy-aws.yml](./.github/workflows/deploy-aws.yml), which deploys only static files. Do not merge this full-stack version to `main` while that workflow is active: it would publish a frontend that expects an API without deploying the API. Replace or disable that workflow during the AWS EC2 cutover.
+
+The next AWS phase should provision a small EC2 host, a private RDS PostgreSQL database, an ECR repository, least-privilege IAM/SSM deployment access, HTTPS for a domain, CloudWatch logging/alarms, and AWS budget alerts. The existing [CloudFormation template](./infra/hosting.yaml) describes the older S3/CloudFront hosting setup and will need a separate EC2/RDS design for that phase.

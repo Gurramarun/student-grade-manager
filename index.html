@@ -3,21 +3,44 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="A simple, private student grade manager that saves records in your browser.">
+  <meta name="description" content="A student grade manager with private accounts and cloud-backed class records.">
   <title>Gradebook — Student Grade Manager</title>
   <link rel="stylesheet" href="style.css">
-  <script src="sample-students.js" defer></script>
   <script src="script.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
+  <section class="auth-screen" id="auth-screen" aria-labelledby="auth-title">
+    <div class="auth-card">
+      <a class="brand auth-brand" href="/" aria-label="Gradebook home">
+        <span class="brand-mark" aria-hidden="true">G</span>
+        <span>Gradebook<span class="brand-period">.</span></span>
+      </a>
+      <p class="eyebrow">STUDENT GRADE MANAGER</p>
+      <h1 id="auth-title">Sign in to your gradebook</h1>
+      <p class="auth-description">Your class records are securely saved to your account.</p>
+      <form id="auth-form">
+        <label for="auth-email">Email address</label>
+        <input id="auth-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        <label for="auth-password">Password</label>
+        <input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="72" required>
+        <p class="auth-hint" id="auth-hint" hidden>Use at least 12 characters. New accounts start with the fictional sample class.</p>
+        <p class="auth-error" id="auth-error" role="alert" hidden></p>
+        <button class="button button-primary auth-submit" id="auth-submit" type="submit">Sign in</button>
+      </form>
+      <button class="auth-switch" id="auth-switch" type="button">Create an account</button>
+    </div>
+  </section>
+
+  <div class="app-shell" id="app-shell" hidden>
     <header class="topbar">
       <a class="brand" href="#" aria-label="Gradebook home">
         <span class="brand-mark" aria-hidden="true">G</span>
         <span>Gradebook<span class="brand-period">.</span></span>
       </a>
       <div class="topbar-actions">
-        <span class="privacy-note"><span class="privacy-dot" aria-hidden="true"></span>Saved on this device</span>
+        <span class="privacy-note"><span class="privacy-dot" aria-hidden="true"></span>Saved to your account</span>
+        <span class="account-email" id="account-email"></span>
+        <button class="theme-toggle" id="sign-out" type="button">Sign out</button>
         <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark theme">
           <span class="theme-icon" aria-hidden="true">☾</span>
           <span class="theme-label">Dark mode</span>
@@ -196,7 +219,7 @@
         </section>
       </section>
     </main>
-    <footer class="app-footer">Made for focused learning <span aria-hidden="true">·</span> Your records stay in this browser</footer>
+    <footer class="app-footer">Made for focused learning <span aria-hidden="true">·</span> Your class records are account-protected</footer>
   </div>
 </body>
 </html>

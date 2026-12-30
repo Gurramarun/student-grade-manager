@@ -1,6 +1,6 @@
 "use strict";
 
-const SAMPLE_STUDENTS = [
+export const SAMPLE_STUDENTS = [
   {
         "id": "STU-1001",
         "name": "Avery Morgan",

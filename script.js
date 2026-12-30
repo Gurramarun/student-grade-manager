@@ -1,11 +1,23 @@
 "use strict";
 
-const STORAGE_KEY = "student-grade-manager.students.v1";
+const LEGACY_STORAGE_KEY = "student-grade-manager.students.v1";
 const THEME_KEY = "student-grade-manager.theme.v1";
 const SUBJECTS = ["mathematics", "science", "english"];
 const GRADE_ORDER = ["A+", "A", "B", "C", "D", "F"];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const elements = {
+  authScreen: document.querySelector("#auth-screen"),
+  authForm: document.querySelector("#auth-form"),
+  authEmail: document.querySelector("#auth-email"),
+  authPassword: document.querySelector("#auth-password"),
+  authTitle: document.querySelector("#auth-title"),
+  authHint: document.querySelector("#auth-hint"),
+  authError: document.querySelector("#auth-error"),
+  authSubmit: document.querySelector("#auth-submit"),
+  authSwitch: document.querySelector("#auth-switch"),
+  appShell: document.querySelector("#app-shell"),
+  accountEmail: document.querySelector("#account-email"),
+  signOut: document.querySelector("#sign-out"),
   form: document.querySelector("#student-form"),
   formTitle: document.querySelector("#form-title"),
   submitButton: document.querySelector("#submit-button"),
@@ -27,7 +39,8 @@ const elements = {
 
 let editingId = null;
 let noticeTimer;
-let students = loadStudents();
+let students = [];
+let authMode = "login";
 
 function calculateResults(marks) {
   const total = SUBJECTS.reduce((sum, subject) => sum + marks[subject], 0);
@@ -44,105 +57,150 @@ function calculateResults(marks) {
   return { total, average, grade, status };
 }
 
-function isValidStoredStudent(value) {
-  return value !== null
-    && typeof value === "object"
-    && !Array.isArray(value)
-    && typeof value.id === "string"
-    && value.id.trim() !== ""
-    && typeof value.name === "string"
-    && value.name.trim() !== ""
-    && typeof value.email === "string"
-    && EMAIL_PATTERN.test(value.email)
-    && SUBJECTS.every((subject) => typeof value[subject] === "number"
-      && Number.isFinite(value[subject])
-      && value[subject] >= 0
-      && value[subject] <= 100);
+async function api(url, options = {}) {
+  let response;
+  try {
+    response = await fetch(url, {
+      credentials: "same-origin",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+  } catch (error) {
+    throw new Error("Could not reach the application server. Check your connection and try again.");
+  }
+
+  if (response.status === 204) return null;
+  const result = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(result?.error || `Request failed (${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
+  return result;
 }
 
-function loadStudents() {
+function showAuthError(message) {
+  elements.authError.textContent = message;
+  elements.authError.hidden = !message;
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const isRegister = mode === "register";
+  elements.authTitle.textContent = isRegister ? "Create your account" : "Sign in to your gradebook";
+  elements.authPassword.autocomplete = isRegister ? "new-password" : "current-password";
+  elements.authHint.hidden = !isRegister;
+  elements.authSubmit.textContent = isRegister ? "Create account" : "Sign in";
+  elements.authSwitch.textContent = isRegister ? "Already have an account? Sign in" : "Create an account";
+  showAuthError("");
+}
+
+function validLegacyStudent(student) {
+  return student !== null
+    && typeof student === "object"
+    && !Array.isArray(student)
+    && typeof student.id === "string"
+    && student.id.trim() !== ""
+    && student.id.length <= 40
+    && typeof student.name === "string"
+    && student.name.trim() !== ""
+    && student.name.length <= 100
+    && typeof student.email === "string"
+    && student.email.length <= 254
+    && EMAIL_PATTERN.test(student.email)
+    && SUBJECTS.every((subject) => typeof student[subject] === "number"
+      && Number.isFinite(student[subject])
+      && student[subject] >= 0
+      && student[subject] <= 100);
+}
+
+function getLegacyStudents() {
   let storedData;
   try {
-    storedData = localStorage.getItem(STORAGE_KEY);
+    storedData = localStorage.getItem(LEGACY_STORAGE_KEY);
   } catch (error) {
-    showNotice("Your browser blocked access to saved records. Changes may not persist.", "error", false);
-    return [];
+    return undefined;
   }
-
-  if (storedData === null) {
-    return loadSampleStudents("Loaded the included fictional sample class.");
-  }
-
+  if (storedData === null) return undefined;
   try {
     const parsed = JSON.parse(storedData);
-    if (!Array.isArray(parsed)) throw new TypeError("Saved records are not a list.");
-    if (isPreviousDemoRoster(parsed)) {
-      return loadSampleStudents("Replaced the earlier demo records with the included sample class.");
-    }
-
-    const validStudents = parsed.filter(isValidStoredStudent);
-    const uniqueIds = new Set();
-    const uniqueStudents = validStudents.filter((student) => {
+    if (!Array.isArray(parsed)) return [];
+    const seenIds = new Set();
+    return parsed.filter((student) => {
+      if (!validLegacyStudent(student)) return false;
       const normalizedId = student.id.trim().toLocaleLowerCase();
-      if (uniqueIds.has(normalizedId)) return false;
-      uniqueIds.add(normalizedId);
+      if (seenIds.has(normalizedId)) return false;
+      seenIds.add(normalizedId);
       return true;
     });
-
-    if (uniqueStudents.length !== parsed.length) {
-      showNotice("Some saved records were malformed or duplicated and were not loaded.", "error", false);
-    }
-    return uniqueStudents;
   } catch (error) {
-    showNotice("Saved student data is malformed and could not be loaded. Add a student to replace it.", "error", false);
+    showAuthError("Your saved browser records could not be read, but you can still create an account.");
     return [];
   }
 }
 
-function isPreviousDemoRoster(records) {
-  const previousDemoIds = ["DEMO-001", "DEMO-002", "DEMO-003"];
-  return records.length === previousDemoIds.length
-    && previousDemoIds.every((id) => records.some((student) => student?.id === id));
-}
-
-function loadSampleStudents(message) {
-  const sampleStudents = SAMPLE_STUDENTS.map((student) => ({ ...student }));
+async function handleAuthSubmit(event) {
+  event.preventDefault();
+  const submittedMode = authMode;
+  showAuthError("");
+  elements.authSubmit.disabled = true;
+  elements.authSwitch.disabled = true;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleStudents));
-    showNotice(message, "success");
+    const body = {
+      email: elements.authEmail.value.trim(),
+      password: elements.authPassword.value,
+    };
+    if (submittedMode === "register") {
+      const legacyStudents = getLegacyStudents();
+      if (legacyStudents && legacyStudents.length > 500) {
+        throw new Error("This browser has more than 500 saved records. Export the roster before creating an account.");
+      }
+      if (legacyStudents !== undefined) body.legacyStudents = legacyStudents;
+    }
+    const endpoint = submittedMode === "register" ? "/api/auth/register" : "/api/auth/login";
+    const result = await api(endpoint, { method: "POST", body: JSON.stringify(body) });
+    elements.accountEmail.textContent = result.user.email;
+    elements.authScreen.hidden = true;
+    elements.appShell.hidden = false;
+    elements.authForm.reset();
+    const rosterLoaded = await loadStudents();
+    if (!rosterLoaded) return;
+    if (submittedMode === "register" && body.legacyStudents !== undefined) {
+      try {
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+        showNotice("Account created. Your saved browser roster was moved to your account.", "success");
+      } catch (error) {
+        showNotice("Your roster is saved to your account, but the old browser copy could not be removed.", "error");
+      }
+    } else if (submittedMode === "register") {
+      showNotice("Account created. The fictional sample class is ready.", "success");
+    }
   } catch (error) {
-    showNotice("The sample class is shown, but your browser could not save it.", "error", false);
+    showAuthError(error.message);
+  } finally {
+    elements.authSubmit.disabled = false;
+    elements.authSwitch.disabled = false;
   }
-  return sampleStudents;
 }
 
-function saveStudents(nextStudents) {
+async function initializeAuth() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextStudents));
-    students = nextStudents;
-    return true;
+    const result = await api("/api/auth/me");
+    elements.accountEmail.textContent = result.user.email;
+    elements.authScreen.hidden = true;
+    elements.appShell.hidden = false;
+    await loadStudents();
   } catch (error) {
-    showNotice("Could not save your changes. Check your browser storage settings and try again.", "error");
-    return false;
+    if (error.status === 401) {
+      elements.authScreen.hidden = false;
+      elements.appShell.hidden = true;
+    } else {
+      showAuthError(`${error.message} The application may still be starting up.`);
+    }
   }
-}
-
-function showNotice(message, type = "success", autoHide = true) {
-  window.clearTimeout(noticeTimer);
-  elements.notice.textContent = message;
-  elements.notice.className = `notice notice-${type}`;
-  elements.notice.hidden = false;
-  if (autoHide) {
-    noticeTimer = window.setTimeout(() => {
-      elements.notice.hidden = true;
-    }, 5000);
-  }
-}
-
-function clearNotice() {
-  window.clearTimeout(noticeTimer);
-  elements.notice.hidden = true;
-  elements.notice.textContent = "";
 }
 
 function setFieldError(fieldName, message) {
@@ -160,21 +218,23 @@ function clearFieldErrors() {
 
 function validateForm(formData) {
   const errors = {};
-  const studentId = formData.get("studentId").trim();
-  const name = formData.get("name").trim();
-  const email = formData.get("email").trim();
+  const studentId = String(formData.get("studentId") || "").trim();
+  const name = String(formData.get("name") || "").trim();
+  const email = String(formData.get("email") || "").trim();
 
   if (!studentId) errors.studentId = "Student ID is required.";
   else if (students.some((student) => student.id.toLocaleLowerCase() === studentId.toLocaleLowerCase()
-    && student.id !== editingId)) errors.studentId = "This student ID is already in use.";
+    && student.id.toLocaleLowerCase() !== editingId?.toLocaleLowerCase())) {
+    errors.studentId = "This student ID is already in use.";
+  }
 
   if (!name) errors.name = "Full name is required.";
   if (!email) errors.email = "Email address is required.";
-  else if (!EMAIL_PATTERN.test(email)) errors.email = "Enter a valid email address.";
+  else if (email.length > 254 || !EMAIL_PATTERN.test(email)) errors.email = "Enter a valid email address.";
 
   const marks = {};
   SUBJECTS.forEach((subject) => {
-    const rawValue = formData.get(subject).trim();
+    const rawValue = String(formData.get(subject) || "").trim();
     const value = Number(rawValue);
     if (rawValue === "" || !Number.isFinite(value)) errors[subject] = "Enter a number from 0 to 100.";
     else if (value < 0 || value > 100) errors[subject] = "Marks must be between 0 and 100.";
@@ -308,6 +368,42 @@ function render() {
   renderDashboard();
 }
 
+function showNotice(message, type = "success", autoHide = true) {
+  window.clearTimeout(noticeTimer);
+  elements.notice.textContent = message;
+  elements.notice.className = `notice notice-${type}`;
+  elements.notice.hidden = false;
+  if (autoHide) {
+    noticeTimer = window.setTimeout(() => {
+      elements.notice.hidden = true;
+    }, 5000);
+  }
+}
+
+function clearNotice() {
+  window.clearTimeout(noticeTimer);
+  elements.notice.hidden = true;
+  elements.notice.textContent = "";
+}
+
+async function loadStudents() {
+  try {
+    const result = await api("/api/students");
+    students = result.students;
+    render();
+    return true;
+  } catch (error) {
+    if (error.status === 401) {
+      elements.appShell.hidden = true;
+      elements.authScreen.hidden = false;
+      showAuthError("Your session expired. Sign in again.");
+      return false;
+    }
+    showNotice(error.message, "error", false);
+    return false;
+  }
+}
+
 function resetForm() {
   elements.form.reset();
   clearFieldErrors();
@@ -333,32 +429,40 @@ function startEditing(student) {
   document.querySelector("#student-id").focus();
 }
 
-function handleSubmit(event) {
+async function handleSubmit(event) {
   event.preventDefault();
   clearNotice();
   clearFieldErrors();
   const student = validateForm(new FormData(elements.form));
   if (!student) {
-    const firstInvalid = elements.form.querySelector('[aria-invalid="true"]');
-    firstInvalid?.focus();
+    elements.form.querySelector('[aria-invalid="true"]')?.focus();
     return;
   }
 
   const wasEditing = editingId !== null;
-  const nextStudents = wasEditing
-    ? students.map((existing) => existing.id === editingId ? student : existing)
-    : [...students, student];
-  if (saveStudents(nextStudents)) {
+  elements.submitButton.disabled = true;
+  try {
+    const url = wasEditing ? `/api/students/${encodeURIComponent(editingId)}` : "/api/students";
+    const result = await api(url, {
+      method: wasEditing ? "PUT" : "POST",
+      body: JSON.stringify(student),
+    });
+    students = wasEditing
+      ? students.map((existing) => existing.id === editingId ? result.student : existing)
+      : [...students, result.student];
     resetForm();
     render();
     showNotice(wasEditing ? "Student record updated." : "Student added successfully.", "success");
+  } catch (error) {
+    showNotice(error.message, "error");
+  } finally {
+    elements.submitButton.disabled = false;
   }
 }
 
-function handleRosterAction(event) {
+async function handleRosterAction(event) {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
-
   const student = students.find((item) => item.id === button.dataset.studentId);
   if (!student) return;
 
@@ -367,24 +471,29 @@ function handleRosterAction(event) {
     return;
   }
 
-  if (window.confirm(`Delete ${student.name} (${student.id})? This cannot be undone.`)) {
-    const nextStudents = students.filter((item) => item.id !== student.id);
-    if (saveStudents(nextStudents)) {
-      if (editingId === student.id) resetForm();
-      render();
-      showNotice("Student record deleted.", "success");
-    }
+  if (!window.confirm(`Delete ${student.name} (${student.id})? This cannot be undone.`)) return;
+  try {
+    await api(`/api/students/${encodeURIComponent(student.id)}`, { method: "DELETE" });
+    students = students.filter((item) => item.id !== student.id);
+    if (editingId === student.id) resetForm();
+    render();
+    showNotice("Student record deleted.", "success");
+  } catch (error) {
+    showNotice(error.message, "error");
   }
 }
 
-function handleClearAll() {
+async function handleClearAll() {
   if (students.length === 0) return;
-  if (window.confirm(`Delete all ${students.length} student records? This cannot be undone.`)) {
-    if (saveStudents([])) {
-      resetForm();
-      render();
-      showNotice("All student records cleared.", "success");
-    }
+  if (!window.confirm(`Delete all ${students.length} student records? This cannot be undone.`)) return;
+  try {
+    await api("/api/students", { method: "DELETE" });
+    students = [];
+    resetForm();
+    render();
+    showNotice("All student records cleared.", "success");
+  } catch (error) {
+    showNotice(error.message, "error");
   }
 }
 
@@ -407,6 +516,10 @@ function initializeTheme() {
   applyTheme(savedTheme === "dark" ? "dark" : "light");
 }
 
+elements.authForm.addEventListener("submit", handleAuthSubmit);
+elements.authSwitch.addEventListener("click", () => {
+  setAuthMode(authMode === "login" ? "register" : "login");
+});
 elements.form.addEventListener("submit", handleSubmit);
 elements.form.addEventListener("input", (event) => {
   if (event.target.name) setFieldError(event.target.name, "");
@@ -416,6 +529,18 @@ elements.rows.addEventListener("click", handleRosterAction);
 elements.clearAll.addEventListener("click", handleClearAll);
 [elements.search, elements.gradeFilter, elements.statusFilter, elements.sortBy]
   .forEach((control) => control.addEventListener("input", render));
+elements.signOut.addEventListener("click", async () => {
+  try {
+    await api("/api/auth/logout", { method: "POST" });
+    students = [];
+    resetForm();
+    elements.appShell.hidden = true;
+    elements.authScreen.hidden = false;
+    setAuthMode("login");
+  } catch (error) {
+    showNotice(error.message, "error");
+  }
+});
 elements.themeToggle.addEventListener("click", () => {
   const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   applyTheme(nextTheme);
@@ -427,4 +552,5 @@ elements.themeToggle.addEventListener("click", () => {
 });
 
 initializeTheme();
-render();
+setAuthMode("login");
+initializeAuth();
