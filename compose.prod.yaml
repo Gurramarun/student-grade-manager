@@ -6,7 +6,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       DB_SSL: "true"
-      DB_SSL_CA_PATH: /etc/ssl/rds-global-bundle.pem
+      DB_SSL_CA_PATH: /opt/certs/rds-global-bundle.pem
       TRUST_PROXY_HOPS: "2"
     expose:
       - "3000"
