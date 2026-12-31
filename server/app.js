@@ -52,14 +52,20 @@ function regenerateSession(req) {
   });
 }
 
-export function createApp({ pool, sessionStore, sessionSecret, production = false } = {}) {
+export function createApp({
+  pool,
+  sessionStore,
+  sessionSecret,
+  production = false,
+  trustProxyHops = 1,
+} = {}) {
   if (!pool) throw new TypeError("A PostgreSQL pool is required.");
   if (typeof sessionSecret !== "string" || sessionSecret.length < 32) {
     throw new Error("SESSION_SECRET must contain at least 32 characters.");
   }
 
   const app = express();
-  if (production) app.set("trust proxy", 1);
+  if (production) app.set("trust proxy", trustProxyHops);
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(express.json({ limit: "128kb", strict: true }));

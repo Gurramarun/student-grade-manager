@@ -9,7 +9,8 @@ if (typeof sessionSecret !== "string" || sessionSecret.length < 32) {
   throw new Error("Set SESSION_SECRET to a random value of at least 32 characters.");
 }
 
-const app = createApp({ pool, sessionSecret, production });
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 1);
+const app = createApp({ pool, sessionSecret, production, trustProxyHops });
 const server = app.listen(port, () => {
   console.info(`Student Grade Manager listening on port ${port}.`);
 });
