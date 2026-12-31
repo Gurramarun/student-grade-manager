@@ -10,6 +10,7 @@ COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node package.json ./
 COPY --chown=node:node index.html style.css script.js sample-students.csv sample-students.js ./
 COPY --chown=node:node server ./server
+RUN mkdir -p /opt/certs
 ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /opt/certs/rds-global-bundle.pem
 USER node
 EXPOSE 3000
